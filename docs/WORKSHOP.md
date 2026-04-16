@@ -235,10 +235,12 @@ Creez un fichier `.pre-commit-config.yaml` a la racine du projet qui integre :
 1. **Gitleaks** - Detection de secrets (cles API, mots de passe, tokens)
    - Repo : `https://github.com/gitleaks/gitleaks`
 2. **Bandit** - Analyse statique de securite pour Python (SAST)
-   - Repo : `https://github.com/PyCQA/bandit`
-   - Doit scanner le dossier `app/` avec un niveau de severite moyen minimum (`-ll`)
+   - Repo : `https://github.com/PyCQA/bandit` (rev: `1.9.4`)
+   - Doit scanner les fichiers Python et bloquer sur les issues de securite
 3. **detect-private-key** - Detecte les cles privees dans les fichiers
    - Repo : `https://github.com/pre-commit/pre-commit-hooks`
+4. **no-commit-to-branch** - Empeche les commits directs sur `main`
+   - Meme repo que ci-dessus
 
 ### Tache BONUS.3 : Activer les hooks
 
