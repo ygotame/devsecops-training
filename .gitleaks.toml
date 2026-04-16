@@ -1,20 +1,13 @@
-# Configuration Gitleaks pour le projet SecureBank
 title = "SecureBank Gitleaks Config"
 
 [extend]
 useDefault = true
 
 [[rules]]
-id = "custom-api-key"
-description = "Custom API Key Pattern"
-regex = '''(?i)(api[_-]?key|api[_-]?secret)\s*[=:]\s*['"]?([a-zA-Z0-9\-_]{20,})['"]?'''
-tags = ["key", "API"]
-
-[[rules]]
-id = "custom-db-password"
-description = "Database password in config"
-regex = '''(?i)(db[_-]?password|database[_-]?password)\s*[=:]\s*['"]?(.+)['"]?'''
-tags = ["password", "database"]
+id = "custom-azure-secret"
+description = "Azure Client Secret"
+regex = '''(?i)(azure[_-]?client[_-]?secret|azure[_-]?storage[_-]?key)\s*[=:]\s*['"]?(.{20,})['"]?'''
+tags = ["key", "Azure"]
 
 [allowlist]
 paths = [

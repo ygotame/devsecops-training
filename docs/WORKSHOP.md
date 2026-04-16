@@ -1,41 +1,39 @@
-# Consignes Participants - Atelier DevSecOps AppSec
+# Consignes Participants - Atelier DevSecOps AppSec (C# / Azure DevOps)
 
 ## Objectifs de l'atelier
 
 A la fin de cet atelier, vous serez capables de :
 
-1. **Identifier** les vulnérabilités courantes dans une application Python/Flask
-2. **Corriger** les failles de sécurité dans le code, la configuration et les dépendances
-3. **Sécuriser** un Dockerfile pour la production
-4. **Construire** un pipeline CI/CD intégrant des contrôles de sécurité automatisés
-5. **Comprendre** le lien entre les vulnérabilités techniques et les exigences de conformité
+1. **Identifier** les vulnerabilites courantes dans une application ASP.NET Core
+2. **Corriger** les failles de securite dans le code, la configuration et les dependances
+3. **Securiser** un Dockerfile pour la production
+4. **Construire** un pipeline Azure DevOps integrant des controles de securite automatises
+5. **Comprendre** le lien entre les vulnerabilites techniques et les exigences de conformite
 
 ---
 
 ## Contexte
 
-Vous rejoignez l'équipe SecureBank. L'application a été livrée en urgence. Un audit de sécurité interne a révélé des problèmes critiques. Vous avez 1h30 pour sécuriser l'ensemble.
+Vous rejoignez l'equipe SecureBank. L'application a ete livree en urgence. Un audit de securite interne a revele des problemes critiques. Vous avez 1h30 pour securiser l'ensemble.
 
 ---
 
 ## Mode de travail
 
-**Challenge semi-autonome** : vous travaillez en binôme ou individuellement. Le formateur est disponible pour débloquer, pas pour donner les réponses.
+**Challenge semi-autonome** : vous travaillez en binome ou individuellement. Le formateur est disponible pour debloquer, pas pour donner les reponses.
 
 ---
 
-## Phase 1 - Découverte et analyse (20 min)
+## Phase 1 - Decouverte et analyse (20 min)
 
-### Tâche 1.1 : Lancer l'application
+### Tache 1.1 : Lancer l'application
 
 ```bash
-pip install -r requirements.txt
-python app/main.py
+dotnet restore src/SecureBank/SecureBank.csproj
+dotnet run --project src/SecureBank/SecureBank.csproj
 ```
 
-### Tâche 1.2 : Explorer les endpoints
-
-Testez chaque endpoint avec `curl` ou un outil comme Postman/Insomnia.
+### Tache 1.2 : Explorer les endpoints
 
 ```bash
 # Health check
@@ -48,146 +46,144 @@ curl http://localhost:5000/api/users
 curl http://localhost:5000/api/debug
 ```
 
-### Tâche 1.3 : Tester l'injection SQL
+### Tache 1.3 : Tester l'injection SQL
 
 ```bash
 # Recherche normale
 curl "http://localhost:5000/api/users/search?username=alice"
 
 # Tentative d'injection - que se passe-t-il ?
-curl "http://localhost:5000/api/users/search?username=' OR '1'='1"
+curl "http://localhost:5000/api/users/search?username=%27%20OR%20%271%27%3D%271"
 ```
 
-### Tâche 1.4 : Tester la désérialisation YAML
+### Tache 1.4 : Tester l'endpoint config
 
 ```bash
-# Configuration normale
 curl -X POST http://localhost:5000/api/config \
   -H "Content-Type: text/plain" \
   -d "app_name: SecureBank
 version: 1.0"
-
-# Payload dangereux (NE PAS exécuter en dehors du lab)
-# !!python/object/apply:os.system ['echo PWNED']
 ```
 
-### Tâche 1.5 : Analyser les fichiers
+### Tache 1.5 : Analyser les fichiers
 
 Examinez attentivement :
-- `.env` - Quels secrets sont exposés ?
+- `.env` - Quels secrets sont exposes ?
 - `.gitignore` - Que manque-t-il ?
-- `Dockerfile` - Quels problèmes voyez-vous ?
-- `requirements.txt` - Les versions sont-elles à jour ?
-- `.github/workflows/ci.yml` - Quels contrôles manquent ?
+- `Dockerfile` - Quels problemes voyez-vous ?
+- `SecureBank.csproj` - Les packages sont-ils a jour ? Y a-t-il des packages inutiles ou risques ?
+- `pipelines/azure-pipelines.yml` - Quels controles manquent ?
 
-**Livrable** : liste de toutes les vulnérabilités identifiées (minimum 8).
+**Livrable** : liste de toutes les vulnerabilites identifiees (minimum 8).
 
 ---
 
 ## Phase 2 - Correction du code (20 min)
 
-### Tâche 2.1 : Corriger l'injection SQL
+### Tache 2.1 : Corriger l'injection SQL
 
-Dans `app/main.py`, modifiez la fonction `search_user()` pour utiliser des requêtes paramétrées.
+Dans `Controllers/UsersController.cs`, modifiez la methode `SearchUser()` pour utiliser des requetes parametrees.
 
-**Indice** : remplacez la concaténation par des placeholders `?`
+**Indice** : remplacez la concatenation par `cmd.Parameters.AddWithValue("@username", username)`
 
-### Tâche 2.2 : Corriger le chargement YAML
+### Tache 2.2 : Securiser la deserialisation YAML
 
-Remplacez `yaml.load()` par la version sécurisée.
+Dans `Controllers/ConfigController.cs`, la deserialisation vers `object` est dangereuse. Creez une classe typee (`AppConfig`) et deserialisez vers ce type explicite.
 
-**Indice** : `yaml.safe_load()` refuse les tags Python dangereux.
+**Indice** : `deserializer.Deserialize<AppConfig>(rawYaml)` au lieu de `Deserialize<object>`
 
-### Tâche 2.3 : Sécuriser l'endpoint debug
+### Tache 2.3 : Securiser l'endpoint debug
 
 L'endpoint `/api/debug` ne doit plus exposer de secrets. Options :
 - Le supprimer
-- Le restreindre à l'environnement de développement
+- Le restreindre a l'environnement Development
 - Retirer toute information sensible
 
-### Tâche 2.4 : Corriger la gestion des secrets
+### Tache 2.4 : Corriger la gestion des secrets
 
 1. Ajoutez `.env` au `.gitignore`
-2. Vérifiez que `.env.example` ne contient aucun secret
-3. Réfléchissez : comment gérer les secrets en production ? (GitHub Secrets, Vault, etc.)
+2. Verifiez que `.env.example` ne contient aucun secret
+3. Reflexion : en Azure, comment gerer les secrets ? (Azure Key Vault, App Configuration, Pipeline Variables)
 
-**Livrable** : code corrigé, vérifiable en relançant l'application.
+**Livrable** : code corrige, verifiable en relancant l'application.
 
 ---
 
-## Phase 3 - Sécuriser le Dockerfile (15 min)
+## Phase 3 - Securiser le Dockerfile (15 min)
 
-### Tâche 3.1 : Corriger le Dockerfile
+### Tache 3.1 : Corriger le Dockerfile
 
-Créez un `Dockerfile.secure` qui :
+Creez un `Dockerfile.secure` qui :
 
-1. **Utilise une image versionnée** : remplacez `python:latest` par `python:3.12-slim`
-2. **Crée un utilisateur non-root** : ajoutez un utilisateur dédié
-3. **Copie sélectivement** : copiez uniquement `app/` et `requirements.txt`
-4. **Ajoute un .dockerignore** : excluez `.env`, `.git/`, `docs/`, etc.
+1. **Utilise un multi-stage build** : `sdk` pour le build, `aspnet` pour le runtime
+2. **Utilise des images versionnees** : `mcr.microsoft.com/dotnet/aspnet:8.0-alpine`
+3. **Cree un utilisateur non-root**
+4. **Copie selectivement** : uniquement le code source, puis le binaire publie
+5. **Ajoute un .dockerignore** : excluez `.env`, `.git/`, etc.
 
-### Tâche 3.2 : Tester le build
+### Tache 3.2 : Tester le build
 
 ```bash
 docker build -f Dockerfile.secure -t securebank:secure .
 docker run -p 5000:5000 securebank:secure
 ```
 
-Vérifiez :
+Verifiez :
 ```bash
-# L'app fonctionne ?
 curl http://localhost:5000/api/health
 
 # Pas de fichier .env dans le container ?
 docker run securebank:secure ls -la /app/
 ```
 
-**Livrable** : Dockerfile sécurisé fonctionnel.
+**Livrable** : Dockerfile securise fonctionnel.
 
 ---
 
-## Phase 4 - Pipeline CI/CD sécurisé (25 min)
+## Phase 4 - Pipeline Azure DevOps securise (25 min)
 
-### Tâche 4.1 : Ajouter le scan des secrets (Gitleaks)
+### Tache 4.1 : Ajouter le scan des secrets (Gitleaks)
 
-Ajoutez un job dans le pipeline GitHub Actions qui :
-- Clone avec `fetch-depth: 0` (historique complet)
-- Exécute Gitleaks
-- Bloque le pipeline si des secrets sont détectés
+Ajoutez un job dans le pipeline qui :
+- Clone avec `fetchDepth: 0` (historique complet)
+- Execute Gitleaks via Docker
+- Archive le rapport SARIF
+- Bloque si des secrets sont detectes
+
+### Tache 4.2 : Ajouter l'analyse SAST (SonarCloud)
+
+Ajoutez un job qui :
+- Prepare SonarCloud avec `SonarCloudPrepare@3`
+- Build le projet
+- Execute l'analyse `SonarCloudAnalyze@3`
+- Publie les resultats
+
+**Alternative** : utiliser `MicrosoftSecurityDevOps@1` (tout-en-un)
+
+### Tache 4.3 : Ajouter l'audit SCA (dotnet list package)
+
+Ajoutez un job qui :
+- Execute `dotnet list package --vulnerable --include-transitive`
+- Bloque si des vulnerabilites sont trouvees
 - Archive le rapport
 
-### Tâche 4.2 : Ajouter l'analyse SAST (CodeQL)
+### Tache 4.4 : Ajouter le scan container (Trivy)
 
 Ajoutez un job qui :
-- Initialise CodeQL pour Python
-- Utilise les queries `security-and-quality`
-- Upload les résultats en SARIF
-
-### Tâche 4.3 : Ajouter l'audit SCA (pip-audit)
-
-Ajoutez un job qui :
-- Installe `pip-audit`
-- Scanne `requirements.txt`
-- Génère un rapport JSON
-- Bloque si des vulnérabilités sont trouvées
-
-### Tâche 4.4 : Ajouter le scan container (Trivy)
-
-Ajoutez un job qui :
-- Build l'image Docker sécurisée
-- Exécute Trivy avec severité CRITICAL,HIGH
-- Bloque le pipeline si des vulnérabilités critiques sont trouvées
+- Build l'image Docker securisee
+- Execute Trivy avec severite CRITICAL,HIGH
+- Bloque si des vulnerabilites critiques sont trouvees
 - Archive le rapport SARIF
 
-### Tâche 4.5 : Orchestrer le pipeline
+### Tache 4.5 : Orchestrer le pipeline
 
-Organisez les jobs pour que :
-1. Les scans de sécurité s'exécutent en parallèle
-2. Le build ne démarre que si les scans passent (`needs:`)
-3. Le scan container s'exécute après le build
-4. Le déploiement nécessite que tout soit vert
+Organisez en **stages** pour que :
+1. Les scans de securite s'executent en parallele (stage SecurityScans)
+2. Le build ne demarre que si les scans passent (`dependsOn`)
+3. Le scan container s'execute apres le build
+4. Le deploiement necessite que tout soit vert + branche main uniquement
 
-**Livrable** : fichier `ci-secure.yml` complet et fonctionnel.
+**Livrable** : fichier `azure-pipelines-secure.yml` complet.
 
 ---
 
@@ -196,103 +192,82 @@ Organisez les jobs pour que :
 ### Checklist de validation
 
 - [ ] L'injection SQL ne fonctionne plus
-- [ ] `yaml.load` remplacé par `yaml.safe_load`
+- [ ] La deserialisation YAML est securisee (type explicite)
 - [ ] `/api/debug` ne retourne plus de secrets
 - [ ] `.env` est dans le `.gitignore`
-- [ ] Le Dockerfile utilise une image versionnée
+- [ ] Le Dockerfile utilise un multi-stage build
+- [ ] Le Dockerfile utilise des images versionnees (alpine)
 - [ ] Le Dockerfile utilise un utilisateur non-root
 - [ ] Le `.dockerignore` exclut `.env` et `.git/`
 - [ ] Le pipeline inclut Gitleaks (secrets)
-- [ ] Le pipeline inclut CodeQL (SAST)
-- [ ] Le pipeline inclut pip-audit (SCA)
+- [ ] Le pipeline inclut SonarCloud ou MSDO (SAST)
+- [ ] Le pipeline inclut dotnet audit (SCA)
 - [ ] Le pipeline inclut Trivy (container scan)
-- [ ] Le pipeline bloque sur les vulnérabilités critiques
+- [ ] Le pipeline bloque sur les vulnerabilites critiques
 
 ---
 
 ## Phase BONUS - Shift Left : Pre-commit hooks (15 min)
 
-L'objectif du pipeline CI/CD est de bloquer les vulnerabilites avant le deploiement. Mais pourquoi attendre le push ? Avec les **pre-commit hooks**, on bloque les problemes **avant meme que le code soit commite**.
-
 ### Objectif
 
-Mettre en place un systeme de hooks Git qui bloque automatiquement :
-- Les secrets commites par erreur
-- Les vulnerabilites de code Python detectables statiquement
-- Les dependances vulnerables connues
-- Les cles privees ajoutees par accident
+Mettre en place des hooks Git qui bloquent les problemes **avant meme que le code soit commite**.
 
 ### Tache BONUS.1 : Installer pre-commit
 
 ```bash
-pip install pre-commit
+pip3 install pre-commit
 ```
 
 ### Tache BONUS.2 : Creer le fichier `.pre-commit-config.yaml`
 
-Creez un fichier `.pre-commit-config.yaml` a la racine du projet qui integre :
+Integrez :
 
-1. **Gitleaks** - Detection de secrets (cles API, mots de passe, tokens)
+1. **Gitleaks** - Detection de secrets
    - Repo : `https://github.com/gitleaks/gitleaks`
-2. **Bandit** - Analyse statique de securite pour Python (SAST)
-   - Repo : `https://github.com/PyCQA/bandit` (rev: `1.9.4`)
-   - Doit scanner les fichiers Python et bloquer sur les issues de securite
-3. **detect-private-key** - Detecte les cles privees dans les fichiers
+2. **detect-private-key** - Cles privees
    - Repo : `https://github.com/pre-commit/pre-commit-hooks`
-4. **no-commit-to-branch** - Empeche les commits directs sur `main`
-   - Meme repo que ci-dessus
+3. **no-commit-to-branch** - Empeche les commits directs sur `main`
+4. **Hook local Roslyn** - `dotnet build -warnaserror` sur les fichiers `.cs`
 
-### Tache BONUS.3 : Activer les hooks
+### Tache BONUS.3 : Activer et tester
 
 ```bash
 pre-commit install
-```
 
-### Tache BONUS.4 : Tester le blocage
-
-Essayez de commiter un fichier contenant un secret :
-
-```bash
-echo "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" > test_secret.txt
-git add test_secret.txt
+# Tester avec un secret
+echo "GITHUB_TOKEN=ghp_ABCDEFghijklmnopqrstuvwxyz0123456789" > test.txt
+git add test.txt
 git commit -m "test"
+# Le commit doit etre BLOQUE
 ```
 
-Le commit doit etre **bloque** par Gitleaks.
+### Tache BONUS.4 (optionnel) : Roslyn Analyzers dans Visual Studio
 
-Ensuite, essayez de commiter le fichier `app/main.py` (non corrige) :
-
-```bash
-git add app/main.py
-git commit -m "test"
+Ajoutez dans le `.csproj` :
+```xml
+<EnableNETAnalyzers>true</EnableNETAnalyzers>
+<AnalysisLevel>latest-All</AnalysisLevel>
+<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 ```
 
-Bandit doit signaler les problemes de securite.
+Les warnings de securite apparaissent directement dans l'editeur (squiggles) et bloquent le build.
 
-### Tache BONUS.5 (optionnel) : Integration VS Code
-
-Configurez VS Code pour que les hooks se declenchent visuellement :
-
-1. Installez l'extension **Git Lens** ou **Error Lens**
-2. Ouvrez le terminal integre VS Code (`` Ctrl+` ``)
-3. Lancez `pre-commit run --all-files` pour voir les resultats dans le terminal
-4. Les commits via l'interface Git de VS Code (panneau Source Control) declenchent automatiquement les hooks
-
-**Livrable** : fichier `.pre-commit-config.yaml` fonctionnel, demo d'un commit bloque.
+**Livrable** : pre-commit fonctionnel, demo d'un commit bloque.
 
 ---
 
 ## Bareme indicatif
 
-| Phase                     | Points |
-|---------------------------|--------|
-| Identification des vulns  | /20    |
-| Correction du code        | /25    |
-| Dockerfile securise       | /20    |
-| Pipeline CI/CD securise   | /25    |
-| Qualite et rigueur        | /10    |
+| Phase                     | Points  |
+|---------------------------|---------|
+| Identification des vulns  | /20     |
+| Correction du code        | /25     |
+| Dockerfile securise       | /20     |
+| Pipeline Azure DevOps     | /25     |
+| Qualite et rigueur        | /10     |
 | **BONUS - Pre-commit**    | **/10** |
-| **Total**                 | **/110** |
+| **Total**                 | **/110**|
 
 ---
 

@@ -1,0 +1,23 @@
+trigger:
+  - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+steps:
+  - task: UseDotNet@2
+    inputs:
+      packageType: sdk
+      version: '8.0.x'
+
+  - script: dotnet restore src/SecureBank/SecureBank.csproj
+    displayName: 'Restore dependencies'
+
+  - script: dotnet build src/SecureBank/SecureBank.csproj -c Release
+    displayName: 'Build'
+
+  - script: docker build -t securebank:$(Build.BuildId) .
+    displayName: 'Build Docker image'
+
+  - script: echo "Pushing securebank:$(Build.BuildId) to registry..."
+    displayName: 'Push to registry (simulated)'

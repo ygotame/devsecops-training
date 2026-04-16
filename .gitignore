@@ -1,13 +1,20 @@
-__pycache__/
-*.pyc
-*.pyo
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.vs/
 *.db
 *.sqlite3
-.pytest_cache/
-venv/
-dist/
-build/
-*.egg-info/
+
+## IDE
+.vscode/
+.idea/
+*.swp
+
+## OS
+.DS_Store
+Thumbs.db
 
 # ============================================================
 # Fichiers formateur/solutions - NE PAS publier

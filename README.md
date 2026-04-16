@@ -1,10 +1,10 @@
-# Atelier DevSecOps - Securite Applicative (AppSec)
+# Atelier DevSecOps - Securite Applicative (AppSec) - C# / Azure DevOps
 
 ## SecureBank API - Securisez une application et son pipeline CI/CD
 
 ### Contexte
 
-Vous venez d'integrer l'equipe SecureBank en tant qu'ingenieur DevSecOps. L'application a ete developpee rapidement pour un MVP et comporte plusieurs vulnerabilites critiques. Votre mission : identifier et corriger ces failles, puis mettre en place un pipeline CI/CD securise.
+Vous venez d'integrer l'equipe SecureBank en tant qu'ingenieur DevSecOps. L'application ASP.NET Core a ete developpee rapidement pour un MVP et comporte plusieurs vulnerabilites critiques. Votre mission : identifier et corriger ces failles, puis mettre en place un pipeline Azure DevOps securise.
 
 ### Duree
 
@@ -12,11 +12,11 @@ Vous venez d'integrer l'equipe SecureBank en tant qu'ingenieur DevSecOps. L'appl
 
 ### Prerequis
 
-- Python 3.10+
+- .NET 8 SDK
 - Docker
 - Git
-- Un editeur de code (VS Code recommande)
-- Compte GitHub (pour le pipeline CI/CD)
+- Visual Studio 2022 ou VS Code (avec extension C#)
+- Compte Azure DevOps (pour le pipeline CI/CD)
 
 ### Demarrage rapide
 
@@ -25,11 +25,9 @@ Vous venez d'integrer l'equipe SecureBank en tant qu'ingenieur DevSecOps. L'appl
 git clone <url-du-repo>
 cd devsecops-training
 
-# Installer les dependances
-pip install -r requirements.txt
-
-# Lancer l'application
-python app/main.py
+# Restaurer et lancer
+dotnet restore src/SecureBank/SecureBank.csproj
+dotnet run --project src/SecureBank/SecureBank.csproj
 ```
 
 L'API est accessible sur `http://localhost:5000`
@@ -50,24 +48,31 @@ L'API est accessible sur `http://localhost:5000`
 
 ```
 devsecops-training/
-├── app/
-│   ├── __init__.py
-│   └── main.py              # Application a securiser
+├── src/SecureBank/
+│   ├── Controllers/
+│   │   ├── UsersController.cs       # Injection SQL
+│   │   ├── ConfigController.cs      # Deserialisation YAML
+│   │   ├── DebugController.cs       # Secrets exposes
+│   │   ├── HealthController.cs
+│   │   └── TransactionsController.cs
+│   ├── Models/User.cs
+│   ├── Data/DatabaseHelper.cs
+│   ├── Program.cs
+│   └── SecureBank.csproj            # Dependances (a examiner)
+├── pipelines/
+│   └── azure-pipelines.yml          # Pipeline initial
 ├── docs/
-│   └── WORKSHOP.md          # Consignes de l'atelier
-├── .github/workflows/
-│   └── ci.yml               # Pipeline CI/CD initial
-├── .env                     # Configuration (a examiner)
-├── .env.example             # Template de configuration
-├── .gitignore               # Fichiers ignores (a examiner)
-├── .gitleaks.toml           # Config Gitleaks
-├── Dockerfile               # Dockerfile (a examiner)
-└── requirements.txt         # Dependances Python
+│   └── WORKSHOP.md                  # Consignes de l'atelier
+├── .env                             # Configuration (a examiner)
+├── .env.example
+├── .gitignore                       # (a examiner)
+├── .gitleaks.toml
+└── Dockerfile                       # (a examiner)
 ```
 
 ### Consignes
 
-Consultez le fichier [docs/WORKSHOP.md](docs/WORKSHOP.md) pour les instructions detaillees de l'atelier.
+Consultez le fichier [docs/WORKSHOP.md](docs/WORKSHOP.md) pour les instructions detaillees.
 
 ### Licence
 
