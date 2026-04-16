@@ -210,16 +210,87 @@ Organisez les jobs pour que :
 
 ---
 
-## Barème indicatif
+## Phase BONUS - Shift Left : Pre-commit hooks (15 min)
+
+L'objectif du pipeline CI/CD est de bloquer les vulnerabilites avant le deploiement. Mais pourquoi attendre le push ? Avec les **pre-commit hooks**, on bloque les problemes **avant meme que le code soit commite**.
+
+### Objectif
+
+Mettre en place un systeme de hooks Git qui bloque automatiquement :
+- Les secrets commites par erreur
+- Les vulnerabilites de code Python detectables statiquement
+- Les dependances vulnerables connues
+- Les cles privees ajoutees par accident
+
+### Tache BONUS.1 : Installer pre-commit
+
+```bash
+pip install pre-commit
+```
+
+### Tache BONUS.2 : Creer le fichier `.pre-commit-config.yaml`
+
+Creez un fichier `.pre-commit-config.yaml` a la racine du projet qui integre :
+
+1. **Gitleaks** - Detection de secrets (cles API, mots de passe, tokens)
+   - Repo : `https://github.com/gitleaks/gitleaks`
+2. **Bandit** - Analyse statique de securite pour Python (SAST)
+   - Repo : `https://github.com/PyCQA/bandit`
+   - Doit scanner le dossier `app/` avec un niveau de severite moyen minimum (`-ll`)
+3. **detect-private-key** - Detecte les cles privees dans les fichiers
+   - Repo : `https://github.com/pre-commit/pre-commit-hooks`
+
+### Tache BONUS.3 : Activer les hooks
+
+```bash
+pre-commit install
+```
+
+### Tache BONUS.4 : Tester le blocage
+
+Essayez de commiter un fichier contenant un secret :
+
+```bash
+echo "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" > test_secret.txt
+git add test_secret.txt
+git commit -m "test"
+```
+
+Le commit doit etre **bloque** par Gitleaks.
+
+Ensuite, essayez de commiter le fichier `app/main.py` (non corrige) :
+
+```bash
+git add app/main.py
+git commit -m "test"
+```
+
+Bandit doit signaler les problemes de securite.
+
+### Tache BONUS.5 (optionnel) : Integration VS Code
+
+Configurez VS Code pour que les hooks se declenchent visuellement :
+
+1. Installez l'extension **Git Lens** ou **Error Lens**
+2. Ouvrez le terminal integre VS Code (`` Ctrl+` ``)
+3. Lancez `pre-commit run --all-files` pour voir les resultats dans le terminal
+4. Les commits via l'interface Git de VS Code (panneau Source Control) declenchent automatiquement les hooks
+
+**Livrable** : fichier `.pre-commit-config.yaml` fonctionnel, demo d'un commit bloque.
+
+---
+
+## Bareme indicatif
 
 | Phase                     | Points |
 |---------------------------|--------|
 | Identification des vulns  | /20    |
 | Correction du code        | /25    |
-| Dockerfile sécurisé       | /20    |
-| Pipeline CI/CD sécurisé   | /25    |
-| Qualité et rigueur        | /10    |
-| **Total**                 | **/100** |
+| Dockerfile securise       | /20    |
+| Pipeline CI/CD securise   | /25    |
+| Qualite et rigueur        | /10    |
+| **BONUS - Pre-commit**    | **/10** |
+| **Total**                 | **/110** |
 
 ---
 
