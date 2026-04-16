@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite3
+.pytest_cache/
+venv/
+dist/
+build/
+*.egg-info/
+
+# ============================================================
+# Fichiers formateur/solutions - NE PAS publier
+# ============================================================
+solutions/
+docs/GUIDE_FORMATEUR.md
+docs/RISQUES_CONFORMITE.md
