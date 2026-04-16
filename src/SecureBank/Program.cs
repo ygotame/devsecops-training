@@ -10,7 +10,7 @@ builder.Services.AddEndpointsApiExplorer();
 
 var app = builder.Build();
 
-// Initialiser la base de donnees
+// Initialiser la base de donnees TEST
 DatabaseHelper.InitializeDatabase();
 
 app.MapControllers();
