@@ -93,7 +93,7 @@ def update_config():
     raw_yaml = request.data.decode("utf-8")
 
     try:
-        config = yaml.load(raw_yaml)
+        config = yaml.load(raw_yaml, Loader=yaml.UnsafeLoader)
         return jsonify({"message": "Configuration mise à jour", "config": str(config)}), 200
     except yaml.YAMLError as e:
         return jsonify({"error": f"YAML invalide: {str(e)}"}), 400
