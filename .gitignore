@@ -17,8 +17,6 @@ obj/
 Thumbs.db
 
 # ============================================================
-# Fichiers formateur/solutions - NE PAS publier
+# Fichiers formateur/solutions - publier apres formation
 # ============================================================
-solutions/
 docs/GUIDE_FORMATEUR.md
-docs/RISQUES_CONFORMITE.md

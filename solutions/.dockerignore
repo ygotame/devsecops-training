@@ -1,0 +1,16 @@
+.env
+.env.*
+.git/
+.gitignore
+*.md
+*.db
+*.sqlite3
+docs/
+solutions/
+pipelines/
+tests/
+.gitleaks.toml
+.vscode/
+.idea/
+**/bin/
+**/obj/

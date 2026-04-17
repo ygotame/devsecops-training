@@ -1,0 +1,202 @@
+# ============================================================
+# Pipeline Azure DevOps SECURISE - Version corrigee
+# Inclut : SAST (SonarCloud + Roslyn), SCA (dotnet audit),
+#           Secrets (Gitleaks), Container Scan (Trivy)
+# ============================================================
+
+trigger:
+  - main
+
+pr:
+  - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  dotnetVersion: '8.0.x'
+  imageName: 'securebank'
+
+stages:
+  # ──────────────────────────────────────────────
+  # ETAPE 1 : Scans de securite (en parallele)
+  # ──────────────────────────────────────────────
+  - stage: SecurityScans
+    displayName: 'Security Scans'
+    jobs:
+
+      # --- Gitleaks : scan des secrets ---
+      - job: SecretsScanning
+        displayName: 'Secrets Scanning (Gitleaks)'
+        steps:
+          - checkout: self
+            fetchDepth: 0
+
+          - script: |
+              docker run --rm \
+                -v $(Build.SourcesDirectory):/path \
+                zricethezav/gitleaks:latest detect \
+                --source /path \
+                --report-format sarif \
+                --report-path /path/gitleaks-report.sarif \
+                --verbose
+            displayName: 'Run Gitleaks'
+
+          - task: PublishBuildArtifacts@1
+            condition: always()
+            inputs:
+              pathToPublish: '$(Build.SourcesDirectory)/gitleaks-report.sarif'
+              artifactName: 'gitleaks-report'
+
+      # --- SCA : audit des dependances ---
+      - job: DependencyAudit
+        displayName: 'SCA (dotnet audit)'
+        steps:
+          - task: UseDotNet@2
+            inputs:
+              packageType: sdk
+              version: $(dotnetVersion)
+
+          - script: dotnet restore src/SecureBank/SecureBank.csproj
+            displayName: 'Restore packages'
+
+          - script: |
+              echo "=== Audit des dependances vulnerables ==="
+              dotnet list src/SecureBank/SecureBank.csproj package --vulnerable --include-transitive 2>&1 | tee audit-report.txt
+
+              # Bloquer si des vulnerabilites sont trouvees
+              if grep -q "has the following vulnerable packages" audit-report.txt; then
+                echo "##vso[task.logissue type=error]Dependances vulnerables detectees!"
+                echo "##vso[task.complete result=Failed;]"
+              else
+                echo "Aucune vulnerabilite detectee."
+              fi
+            displayName: 'Check vulnerable packages'
+
+          - task: PublishBuildArtifacts@1
+            condition: always()
+            inputs:
+              pathToPublish: 'audit-report.txt'
+              artifactName: 'dependency-audit'
+
+      # --- SAST : SonarCloud ---
+      - job: SAST
+        displayName: 'SAST (SonarCloud)'
+        steps:
+          - task: UseDotNet@2
+            inputs:
+              packageType: sdk
+              version: $(dotnetVersion)
+
+          - task: SonarCloudPrepare@3
+            inputs:
+              SonarCloud: 'SonarCloudConnection'
+              organization: '$(sonarOrganization)'
+              scannerMode: 'dotnet'
+              projectKey: '$(sonarProjectKey)'
+              extraProperties: |
+                sonar.cs.opencover.reportsPaths=**/coverage.opencover.xml
+
+          - script: dotnet build src/SecureBank/SecureBank.csproj -c $(buildConfiguration)
+            displayName: 'Build with analyzers'
+
+          - task: SonarCloudAnalyze@3
+            displayName: 'Run SonarCloud analysis'
+
+          - task: SonarCloudPublish@3
+            displayName: 'Publish SonarCloud results'
+
+  # ──────────────────────────────────────────────
+  # ETAPE 2 : Build (apres scans OK)
+  # ──────────────────────────────────────────────
+  - stage: Build
+    displayName: 'Build & Test'
+    dependsOn: SecurityScans
+    jobs:
+      - job: BuildApp
+        displayName: 'Build application'
+        steps:
+          - task: UseDotNet@2
+            inputs:
+              packageType: sdk
+              version: $(dotnetVersion)
+
+          - script: dotnet restore src/SecureBank/SecureBank.csproj
+            displayName: 'Restore'
+
+          - script: dotnet build src/SecureBank/SecureBank.csproj -c $(buildConfiguration) --no-restore
+            displayName: 'Build'
+
+          - script: |
+              docker build -f solutions/Dockerfile.secure -t $(imageName):$(Build.BuildId) .
+            displayName: 'Build Docker image'
+
+          - script: |
+              docker save $(imageName):$(Build.BuildId) -o $(Build.ArtifactStagingDirectory)/image.tar
+            displayName: 'Save Docker image'
+
+          - task: PublishBuildArtifacts@1
+            inputs:
+              pathToPublish: '$(Build.ArtifactStagingDirectory)/image.tar'
+              artifactName: 'docker-image'
+
+  # ──────────────────────────────────────────────
+  # ETAPE 3 : Scan du container (Trivy)
+  # ──────────────────────────────────────────────
+  - stage: ContainerScan
+    displayName: 'Container Scan (Trivy)'
+    dependsOn: Build
+    jobs:
+      - job: TrivyScan
+        displayName: 'Trivy vulnerability scan'
+        steps:
+          - task: DownloadBuildArtifacts@1
+            inputs:
+              buildType: current
+              downloadType: single
+              artifactName: 'docker-image'
+              downloadPath: '$(Pipeline.Workspace)'
+
+          - script: |
+              docker load -i $(Pipeline.Workspace)/docker-image/image.tar
+            displayName: 'Load Docker image'
+
+          - script: |
+              docker run --rm \
+                -v /var/run/docker.sock:/var/run/docker.sock \
+                aquasec/trivy image \
+                --severity CRITICAL,HIGH \
+                --exit-code 1 \
+                --format sarif \
+                --output trivy-report.sarif \
+                $(imageName):$(Build.BuildId)
+            displayName: 'Run Trivy scan'
+
+          - task: PublishBuildArtifacts@1
+            condition: always()
+            inputs:
+              pathToPublish: 'trivy-report.sarif'
+              artifactName: 'trivy-report'
+
+  # ──────────────────────────────────────────────
+  # ETAPE 4 : Deploy (gate de securite)
+  # ──────────────────────────────────────────────
+  - stage: Deploy
+    displayName: 'Deploy (Security Gate)'
+    dependsOn:
+      - SecurityScans
+      - Build
+      - ContainerScan
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: DeployApp
+        displayName: 'Deploy application'
+        steps:
+          - script: |
+              echo "============================================"
+              echo "  Tous les controles de securite sont OK"
+              echo "  Deploiement autorise"
+              echo "============================================"
+              echo "Deploying $(imageName):$(Build.BuildId)..."
+            displayName: 'Deploy (simulated)'

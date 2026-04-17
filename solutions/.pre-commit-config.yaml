@@ -1,0 +1,31 @@
+repos:
+  # Gitleaks - Detection de secrets avant le commit
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+
+  # Security Code Scan - SAST pour .NET/C#
+  # Note: s'installe via dotnet tool, pas pre-commit natif
+  # Utiliser le hook local ci-dessous
+
+  # Hooks de base
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: no-commit-to-branch
+        args: ["--branch", "main"]
+
+  # Hook local : dotnet build avec Roslyn Analyzers
+  - repo: local
+    hooks:
+      - id: dotnet-build-security
+        name: "Roslyn Security Analyzers"
+        entry: dotnet
+        args: ["build", "src/SecureBank/SecureBank.csproj", "--no-restore", "-warnaserror"]
+        language: system
+        files: '\.cs$'
+        pass_filenames: false

@@ -1,0 +1,31 @@
+# Secrets et configuration locale
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+appsettings.Development.json
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.vs/
+
+# Base de donnees
+*.db
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Formateur
+solutions/
+docs/GUIDE_FORMATEUR.md
+docs/RISQUES_CONFORMITE.md

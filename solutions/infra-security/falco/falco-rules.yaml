@@ -1,0 +1,76 @@
+# ============================================================
+# Regles Falco personnalisees pour SecureBank
+# Detecte les comportements anormaux dans les containers
+# ============================================================
+
+# Regle 1 : Detection d'un shell dans un container
+- rule: Shell Spawned in Container
+  desc: Un shell a ete lance dans un container applicatif
+  condition: >
+    spawned_process and container and
+    proc.name in (bash, sh, zsh, dash, csh) and
+    container.image.repository contains "securebank"
+  output: >
+    ALERTE: Shell detecte dans le container
+    (user=%user.name command=%proc.cmdline container=%container.name
+    image=%container.image.repository)
+  priority: WARNING
+  tags: [container, shell, mitre_execution]
+
+# Regle 2 : Lecture de fichiers sensibles
+- rule: Read Sensitive File in Container
+  desc: Lecture d'un fichier systeme sensible dans un container
+  condition: >
+    open_read and container and
+    (fd.name startswith /etc/shadow or
+     fd.name startswith /etc/passwd or
+     fd.name startswith /root/.ssh or
+     fd.name startswith /app/.env) and
+    container.image.repository contains "securebank"
+  output: >
+    ALERTE: Lecture fichier sensible
+    (user=%user.name file=%fd.name container=%container.name
+    command=%proc.cmdline)
+  priority: CRITICAL
+  tags: [container, filesystem, mitre_credential_access]
+
+# Regle 3 : Installation de packages (persistence)
+- rule: Package Manager Executed in Container
+  desc: Un gestionnaire de packages a ete lance dans un container
+  condition: >
+    spawned_process and container and
+    proc.name in (apt, apt-get, yum, dnf, apk, pip, pip3, npm, dotnet) and
+    container.image.repository contains "securebank"
+  output: >
+    ALERTE: Package manager execute dans le container
+    (user=%user.name command=%proc.cmdline container=%container.name)
+  priority: ERROR
+  tags: [container, package, mitre_persistence]
+
+# Regle 4 : Connexion reseau sortante suspecte
+- rule: Outbound Connection from Container
+  desc: Connexion sortante non autorisee depuis un container
+  condition: >
+    outbound and container and
+    not (fd.sport in (80, 443, 5000, 53)) and
+    container.image.repository contains "securebank"
+  output: >
+    ALERTE: Connexion sortante suspecte
+    (user=%user.name connection=%fd.name container=%container.name
+    command=%proc.cmdline)
+  priority: WARNING
+  tags: [container, network, mitre_exfiltration]
+
+# Regle 5 : Execution en tant que root
+- rule: Process Running as Root in Container
+  desc: Un processus tourne en tant que root dans un container de production
+  condition: >
+    spawned_process and container and
+    user.name = root and
+    proc.name != python and proc.name != dotnet and
+    container.image.repository contains "securebank"
+  output: >
+    ALERTE: Processus root dans le container
+    (command=%proc.cmdline container=%container.name)
+  priority: WARNING
+  tags: [container, privilege, mitre_privilege_escalation]
